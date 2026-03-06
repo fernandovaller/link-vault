@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com;">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Link Vault</title>
+    <!-- Modern Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header & Search -->
+        <header class="header">
+            <h1>Link Vault</h1>
+            <div class="search-container">
+                <input type="text" id="searchInput" placeholder="Search links or tags..." autocomplete="off">
+                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </div>
+        </header>
+
+        <!-- Main Content Layout -->
+        <main class="main-content">
+            <!-- Add Link Form -->
+            <section class="add-link-card glass-panel">
+                <h2>Save a Link</h2>
+                <form id="addLinkForm">
+                    <div class="input-group">
+                        <label for="url">URL</label>
+                        <input type="url" id="url" placeholder="https://example.com" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="description">Description (optional)</label>
+                        <input type="text" id="description" placeholder="A short description of the page">
+                    </div>
+                    <div class="input-group">
+                        <label for="tags">Tags (comma separated)</label>
+                        <input type="text" id="tags" placeholder="electron, javascript, tutorial">
+                    </div>
+                    <button type="submit" class="btn-primary">Save Link</button>
+                </form>
+            </section>
+
+            <!-- Links List -->
+            <section class="links-section">
+                <h2>Recent Links <span id="linkCount" class="badge">0</span></h2>
+                <div id="linksList" class="links-grid">
+                    <!-- Link Cards will be injected here via JS -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Template for a Link Card -->
+    <template id="linkCardTemplate">
+        <div class="link-card glass-panel">
+            <div class="link-header">
+                <a href="#" class="link-url" target="_blank" title="Open Link"></a>
+                <button class="delete-btn" title="Delete Link">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                </button>
+            </div>
+            <p class="link-description"></p>
+            <div class="link-footer">
+                <div class="link-tags"></div>
+                <span class="link-date"></span>
+            </div>
+        </div>
+    </template>
+
+    <script src="./renderer.js"></script>
+</body>
+</html>
