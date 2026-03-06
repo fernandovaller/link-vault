@@ -8,8 +8,16 @@ const searchInput = document.getElementById('searchInput');
 const linkCountBadge = document.getElementById('linkCount');
 const template = document.getElementById('linkCardTemplate');
 
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsModal = document.getElementById('settingsModal');
+const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
+const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+const browseDirBtn = document.getElementById('browseDirBtn');
+const linksPathDisplay = document.getElementById('linksPathDisplay');
+
 // In-memory state
 let allLinks = [];
+let currentConfigPath = '';
 
 // Initialize
 async function init() {
@@ -18,6 +26,11 @@ async function init() {
     // Event Listeners
     addLinkForm.addEventListener('submit', handleAddLink);
     searchInput.addEventListener('input', handleSearch);
+
+    settingsBtn.addEventListener('click', openSettings);
+    cancelSettingsBtn.addEventListener('click', closeSettings);
+    browseDirBtn.addEventListener('click', handleBrowseDir);
+    saveSettingsBtn.addEventListener('click', handleSaveSettings);
 }
 
 async function fetchAndRenderLinks() {
@@ -154,6 +167,56 @@ function handleSearch() {
 
     // We can show top 10 *search results* or all search results. We'll show top 10 relevant.
     renderLinks(filtered.slice(0, 10));
+}
+
+// --- Settings Modal Logic ---
+
+async function openSettings() {
+    settingsModal.classList.remove('hidden');
+    try {
+        const config = await window.api.getConfig();
+        currentConfigPath = config.linksPath;
+        linksPathDisplay.value = currentConfigPath;
+    } catch (e) {
+        console.error("Error loading config", e);
+        linksPathDisplay.value = "Error loading path";
+    }
+}
+
+function closeSettings() {
+    settingsModal.classList.add('hidden');
+}
+
+async function handleBrowseDir() {
+    const selectedPath = await window.api.selectDirectory();
+    if (selectedPath) {
+        currentConfigPath = selectedPath;
+        linksPathDisplay.value = currentConfigPath;
+    }
+}
+
+async function handleSaveSettings() {
+    if (!currentConfigPath) return;
+
+    saveSettingsBtn.textContent = 'Saving...';
+    saveSettingsBtn.disabled = true;
+
+    try {
+        const success = await window.api.saveConfig(currentConfigPath);
+        if (success) {
+            closeSettings();
+            await fetchAndRenderLinks(); // refresh links from new location
+            handleSearch(); // re-apply search term if it exists
+        } else {
+            alert('Failed to save configuration or move data.');
+        }
+    } catch (e) {
+        console.error("Error saving config", e);
+        alert('An error occurred while saving.');
+    } finally {
+        saveSettingsBtn.textContent = 'Save Changes';
+        saveSettingsBtn.disabled = false;
+    }
 }
 
 // Start

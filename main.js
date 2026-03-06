@@ -1,15 +1,39 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-// Path to store our links JSON file securely in user data
+// Paths
 const userDataPath = app.getPath('userData');
-const linksFilePath = path.join(userDataPath, 'links.json');
+const configFilePath = path.join(userDataPath, 'config.json');
+
+function getConfig() {
+    if (!fs.existsSync(configFilePath)) {
+        const defaultConfig = { linksPath: userDataPath };
+        fs.writeFileSync(configFilePath, JSON.stringify(defaultConfig, null, 2));
+        return defaultConfig;
+    }
+    try {
+        const data = fs.readFileSync(configFilePath, 'utf-8');
+        return JSON.parse(data);
+    } catch (e) {
+        return { linksPath: userDataPath };
+    }
+}
+
+function getLinksFilePath() {
+    const config = getConfig();
+    return path.join(config.linksPath, 'links.json');
+}
 
 // Ensure the links file exists with an empty array if not
-if (!fs.existsSync(linksFilePath)) {
-    fs.writeFileSync(linksFilePath, JSON.stringify([]));
+function ensureLinksFile() {
+    const filePath = getLinksFilePath();
+    if (!fs.existsSync(filePath)) {
+        fs.writeFileSync(filePath, JSON.stringify([]));
+    }
 }
+
+ensureLinksFile();
 
 function createWindow() {
     const mainWindow = new BrowserWindow({
@@ -41,7 +65,8 @@ function createWindow() {
  */
 function readLinks() {
     try {
-        const data = fs.readFileSync(linksFilePath, 'utf-8');
+        const filePath = getLinksFilePath();
+        const data = fs.readFileSync(filePath, 'utf-8');
         return JSON.parse(data);
     } catch (error) {
         console.error('Error reading links:', error);
@@ -55,7 +80,8 @@ function readLinks() {
  */
 function writeLinks(links) {
     try {
-        fs.writeFileSync(linksFilePath, JSON.stringify(links, null, 2));
+        const filePath = getLinksFilePath();
+        fs.writeFileSync(filePath, JSON.stringify(links, null, 2));
     } catch (error) {
         console.error('Error writing links:', error);
     }
@@ -101,4 +127,46 @@ ipcMain.handle('delete-link', (event, linkId) => {
     currentLinks = currentLinks.filter(l => l.id !== linkId);
     writeLinks(currentLinks);
     return true;
+});
+
+// --- Configuration Handlers ---
+
+ipcMain.handle('get-config', () => {
+    return getConfig();
+});
+
+ipcMain.handle('select-directory', async () => {
+    const mainWindow = BrowserWindow.getAllWindows()[0];
+    const result = await dialog.showOpenDialog(mainWindow, {
+        properties: ['openDirectory']
+    });
+    if (result.canceled) {
+        return null;
+    }
+    return result.filePaths[0];
+});
+
+ipcMain.handle('save-config', (event, newPath) => {
+    try {
+        const oldLinksPath = getLinksFilePath();
+        const oldLinks = readLinks(); // read current links before moving
+
+        // Save new config
+        const newConfig = { linksPath: newPath };
+        fs.writeFileSync(configFilePath, JSON.stringify(newConfig, null, 2));
+
+        // Create new links file with existing data
+        writeLinks(oldLinks);
+
+        // Optional: Remove old file to strictly "move" it, or keep it as backup.
+        // We will remove it if it's not the same path.
+        if (oldLinksPath !== getLinksFilePath() && fs.existsSync(oldLinksPath)) {
+            fs.unlinkSync(oldLinksPath);
+        }
+
+        return true;
+    } catch (e) {
+        console.error('Error saving config or moving data:', e);
+        return false;
+    }
 });
