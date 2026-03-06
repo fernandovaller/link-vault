@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -35,8 +35,11 @@ function ensureLinksFile() {
 
 ensureLinksFile();
 
+let mainWindow;
+let tray;
+
 function createWindow() {
-    const mainWindow = new BrowserWindow({
+    mainWindow = new BrowserWindow({
         width: 800,
         height: 600,
         minWidth: 600,
@@ -56,6 +59,15 @@ function createWindow() {
 
     mainWindow.once('ready-to-show', () => {
         mainWindow.show();
+    });
+
+    // Hide instead of close to keep in tray
+    mainWindow.on('close', (event) => {
+        if (!app.isQuiting) {
+            event.preventDefault();
+            mainWindow.hide();
+        }
+        return false;
     });
 }
 
@@ -90,13 +102,55 @@ function writeLinks(links) {
 app.whenReady().then(() => {
     createWindow();
 
+    // Create Tray icon
+    // Using a fallback empty image or the svg. System tray prefers NativeImage, we can load from file.
+    let iconPath;
+    if (process.platform === 'win32') {
+        iconPath = path.join(__dirname, 'assets', 'icon.png'); // Ideally .ico on windows
+    } else {
+        iconPath = path.join(__dirname, 'assets', 'icon.png'); // Typically .png for linux/mac
+    }
+
+    // Electron's NativeImage might not render standard standard SVGs perfectly on all OS trays without conversions, 
+    // but we use it as placeholder here. 
+    tray = new Tray(iconPath);
+    const contextMenu = Menu.buildFromTemplate([
+        { label: 'Show Link Vault', click: () => { mainWindow.show(); } },
+        { type: 'separator' },
+        {
+            label: 'Quit', click: () => {
+                app.isQuiting = true;
+                app.quit();
+            }
+        }
+    ]);
+
+    tray.setToolTip('Link Vault');
+    tray.setContextMenu(contextMenu);
+
+    // On single click, show app
+    tray.on('click', () => {
+        if (mainWindow.isVisible()) {
+            mainWindow.focus();
+        } else {
+            mainWindow.show();
+        }
+    });
+
     app.on('activate', function () {
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
 });
 
 app.on('window-all-closed', function () {
-    if (process.platform !== 'darwin') app.quit();
+    // We don't quit on window-all-closed because we are using a tray!
+    // But if we're on mac (darwin) we usually keep it alive anyway.
+    // We only quit if app.isQuiting is explicitly true.
+    if (!app.isQuiting) {
+        // Just hide the window if it's the last one
+    } else {
+        app.quit();
+    }
 });
 
 // --- IPC Handlers ---
